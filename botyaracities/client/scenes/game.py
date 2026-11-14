@@ -48,7 +48,7 @@ class GameScene(Scene):
         self.city_input = InputBox(60, h - 75, 720, 50, "Введите город...", font_size=36)
         self.send_btn = Button(990, h - 75, 150, 50, "ОТПРАВИТЬ", theme.GREEN, 24)
         self.hint_btn = Button(800, h - 75, 170, 50, "ПОДСКАЗКА", theme.GOLD, 22)
-        self.leave_btn = Button(16, 16, 110, 38, "ВЫЙТИ", theme.DARK_GRAY, 22)
+        self.leave_btn = Button(theme.SCREEN_W - 126, 14, 110, 38, "ВЫЙТИ", theme.DARK_GRAY, 22)
 
         if start_msg:
             self._on_game_start(start_msg)
@@ -344,7 +344,7 @@ class GameScene(Scene):
             opponent = self._opponent_name()
             text, color = f"Ход: {opponent}", theme.ACCENT
         pulse = 1 + 0.08 * math.sin(t * 4) if self.is_my_turn else 1.0
-        f = theme.font(int(36 * pulse))
+        f = theme.font(int(36 * pulse), bold=True)
         surf = f.render(text, True, color)
         rect = surf.get_rect(center=(cx, 105))
         if self.is_my_turn:
@@ -366,7 +366,7 @@ class GameScene(Scene):
         pygame.draw.circle(glow, (*theme.ACCENT, 30), (100, 100), r)
         pygame.draw.circle(glow, (*theme.ACCENT, 15), (100, 100), r + 20)
         surface.blit(glow, (cx - 100, cy - 100))
-        letter = theme.font(fs).render(self.required_letter, True, theme.ACCENT)
+        letter = theme.font(fs, bold=True).render(self.required_letter, True, theme.ACCENT)
         surface.blit(letter, letter.get_rect(center=(cx, cy)))
         label = theme.font(22).render("город на букву:", True, theme.GRAY)
         surface.blit(label, label.get_rect(center=(cx, cy - 52)))
@@ -375,7 +375,7 @@ class GameScene(Scene):
         x, y = theme.SCREEN_W - 300, 80
         rect = pygame.Rect(x, y, 280, 110)
         draw_panel(surface, rect, 180)
-        title_surf = theme.font(26).render("СЧЁТ", True, theme.GOLD)
+        title_surf = theme.font(26, bold=True).render("СЧЁТ", True, theme.GOLD)
         surface.blit(title_surf, title_surf.get_rect(center=(x + 140, y + 22)))
         draw_star(surface, x + 24, y + 22, 9)
         for i in range(2):
@@ -391,7 +391,7 @@ class GameScene(Scene):
         x, y = theme.SCREEN_W - 300, 200
         rect = pygame.Rect(x, y, 280, 96)
         draw_panel(surface, rect, 180)
-        title_surf = theme.font(26).render("ЖИЗНИ", True, theme.RED)
+        title_surf = theme.font(26, bold=True).render("ЖИЗНИ", True, theme.RED)
         surface.blit(title_surf, title_surf.get_rect(center=(x + 140, y + 22)))
         for i in range(2):
             name = self.player_names[i] if i < len(self.player_names) else f"Игрок {i + 1}"
@@ -433,7 +433,7 @@ class GameScene(Scene):
         if not self.last_city:
             return
         cx = theme.SCREEN_W // 2
-        city_surf = theme.font(52).render(self.last_city, True, theme.GOLD)
+        city_surf = theme.font(52, bold=True).render(self.last_city, True, theme.GOLD)
         scaled = pygame.transform.rotozoom(city_surf, 0, 1 + 0.02 * math.sin(t * 2))
         surface.blit(scaled, scaled.get_rect(center=(cx, 300)))
         label = theme.font(20).render("последний город", True, theme.GRAY)

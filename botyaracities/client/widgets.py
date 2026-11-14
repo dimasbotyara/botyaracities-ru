@@ -60,7 +60,7 @@ class Button:
         pygame.draw.rect(surface, tuple(min(255, c + 50) for c in color),
                          draw_rect, 2, border_radius=12)
 
-        f = theme.font(self.font_size)
+        f = theme.font(self.font_size, bold=True)
         text_color = theme.WHITE if self.enabled else (120, 120, 140)
         text_surf = f.render(self.text, True, text_color)
         text_rect = text_surf.get_rect(center=draw_rect.center)

@@ -127,7 +127,7 @@ class JoinScene(Scene):
         draw_background(surface, self.app.stars, t)
         cx = theme.SCREEN_W // 2
 
-        title = theme.font(56).render("НАЙТИ ИГРУ", True, theme.ACCENT)
+        title = theme.font(56, bold=True).render("НАЙТИ ИГРУ", True, theme.ACCENT)
         surface.blit(title, title.get_rect(center=(cx, 100)))
 
         if self.browser_warn:

@@ -30,6 +30,16 @@ class LobbyScene(Scene):
         self.start_btn = Button(cx - 180, 545, 360, 62, "НАЧАТЬ ИГРУ", theme.GREEN, 32)
         self.leave_btn = Button(cx - 140, 635, 280, 50, "ПОКИНУТЬ ЛОББИ", theme.DARK_GRAY, 26)
 
+        # Сообщение могло прийти во время перехода между сценами —
+        # забираем закэшированное состояние лобби.
+        cached = self.app.latest_lobby
+        if cached:
+            self.app.latest_lobby = None
+            self.handle_message(cached)
+
+    def exit(self) -> None:
+        self.app.latest_lobby = None
+
     # ------------------------------------------------------------------
 
     @property
@@ -130,7 +140,7 @@ class LobbyScene(Scene):
         w, h = theme.SCREEN_W, theme.SCREEN_H
         cx = w // 2
 
-        title = theme.font(52).render("ЛОББИ", True, theme.ACCENT)
+        title = theme.font(52, bold=True).render("ЛОББИ", True, theme.ACCENT)
         surface.blit(title, title.get_rect(center=(cx, 90)))
 
         lobby_name = (self.lobby or {}).get("name", "...")
@@ -210,7 +220,7 @@ class LobbyScene(Scene):
             ip = get_local_ip()
             conn_txt = theme.font(20).render(
                 f"Друг может подключиться вручную: {ip} : {port}", True, theme.DARK_GRAY)
-            surface.blit(conn_txt, conn_txt.get_rect(center=(cx, 665)))
+            surface.blit(conn_txt, conn_txt.get_rect(center=(cx, 618)))
 
         # Журнал встроенного сервера
         if self.app.hosted_server and self.app.server_log:

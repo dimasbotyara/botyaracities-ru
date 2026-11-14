@@ -52,6 +52,7 @@ class GameApp:
         self.server_log: list[str] = []
         self.browser = LobbyBrowser()
         self.player_id = -1
+        self.latest_lobby: dict | None = None  # кэш последнего состояния лобби
 
         # Сцены и переходы
         self.scene = None
@@ -70,6 +71,8 @@ class GameApp:
         self.transition_dir = 1
 
     def _swap_scene(self, name: str, **kwargs) -> None:
+        if self.scene is not None:
+            self.scene.exit()
         cls = SCENE_CLASSES[name]
         self.scene = cls(self)
         self.scene.enter(**kwargs)
@@ -115,6 +118,7 @@ class GameApp:
 
     def connect_to(self, host: str, port: int, name: str) -> bool:
         self.close_net()
+        self.latest_lobby = None
         try:
             self.net = NetClient.connect(host, int(port), name)
             self.player_id = -1
@@ -135,6 +139,7 @@ class GameApp:
         self.close_net()
         self.close_server()
         self.player_id = -1
+        self.latest_lobby = None
         self.switch_scene("menu")
 
     # ------------------------------------------------------------------
@@ -156,7 +161,14 @@ class GameApp:
             self.switch_scene("gameover", result=msg,
                               cities_named=msg.get("cities_named", 0))
         elif mtype == "lobby":
-            if self.scene.name != "lobby":
+            # Кэшируем состояние: сообщение могло прийти во время fade-перехода,
+            # когда целевая сцена ещё не активна и не смогла его обработать.
+            self.latest_lobby = msg
+            # Не перезаписываем уже запланированный переход в лобби
+            # (например, с флагами auto_add_bot/auto_start быстрого матча).
+            already = self.scene.name == "lobby" or (
+                self._pending_scene is not None and self._pending_scene[0] == "lobby")
+            if not already:
                 self.switch_scene("lobby")
         elif mtype == "joined":
             self.player_id = msg["player_id"]

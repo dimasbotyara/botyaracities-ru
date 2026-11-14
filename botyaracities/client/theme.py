@@ -3,6 +3,8 @@
 Внимание: в шрифтах pygame нет emoji-глифов — иконки рисуем фигурами,
 а не символами.
 """
+from pathlib import Path
+
 import pygame
 
 SCREEN_W, SCREEN_H = 1200, 800
@@ -25,16 +27,35 @@ INPUT_BG = (35, 35, 65)
 INPUT_ACTIVE = (45, 45, 85)
 PURPLE = (170, 120, 255)
 
-_font_cache: dict[int, pygame.font.Font] = {}
+# Встроенный шрифт (Balsamiq Sans, SIL OFL — см. assets/fonts/OFL.txt).
+# Если файлы вдруг отсутствуют, игра молча откатится на дефолтный шрифт pygame.
+FONTS_DIR = Path(__file__).parent / "assets" / "fonts"
+FONT_REGULAR_FILE = FONTS_DIR / "BalsamiqSans-Regular.ttf"
+FONT_BOLD_FILE = FONTS_DIR / "BalsamiqSans-Bold.ttf"
+
+# Balsamiq крупнее freesansbold при том же кегле (~1.4x по ширине),
+# поэтому запрошенный размер слегка уменьшаем — раскладки не разъезжаются.
+FONT_SIZE_FACTOR = 0.85
+
+_font_cache: dict[tuple[int, bool], pygame.font.Font] = {}
 
 
-def font(size: int) -> pygame.font.Font:
-    """Шрифт по размеру с кэшированием."""
+def font(size: int, bold: bool = False) -> pygame.font.Font:
+    """Шрифт по размеру и начертанию с кэшированием."""
     size = max(10, int(size))
-    f = _font_cache.get(size)
+    key = (size, bold)
+    f = _font_cache.get(key)
     if f is None:
-        f = pygame.font.Font(None, size)
-        _font_cache[size] = f
+        path = FONT_BOLD_FILE if bold else FONT_REGULAR_FILE
+        f = None
+        if path.exists():
+            try:
+                f = pygame.font.Font(str(path), int(size * FONT_SIZE_FACTOR))
+            except Exception:
+                f = None
+        if f is None:
+            f = pygame.font.Font(None, size)
+        _font_cache[key] = f
     return f
 
 

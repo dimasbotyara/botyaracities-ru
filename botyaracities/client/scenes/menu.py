@@ -39,24 +39,24 @@ class MenuScene(Scene):
 
         # Оверлей «Создать игру»
         cx = w // 2
-        self.create_input = InputBox(cx - 250, 210, 500, 46, "Название лобби...", max_len=32)
+        self.create_input = InputBox(cx - 250, 222, 500, 46, "Название лобби...", max_len=32)
         self.create_input.text = self.app.settings.lobby_name()
-        self.lan_toggle = Toggle(cx - 230, 300, "Показывать лобби в локальной сети",
+        self.lan_toggle = Toggle(cx - 230, 312, "Показывать лобби в локальной сети",
                                  bool(self.app.settings.get("lan_visible")), width=460)
         self.turn_time = int(self.app.settings.get("turn_time") or 30)
         self.difficulty = "normal"
         self.time_buttons = [
-            Button(cx - 245, 350, 150, 44, "15 сек", theme.ACCENT, 24),
-            Button(cx - 75, 350, 150, 44, "30 сек", theme.ACCENT, 24),
-            Button(cx + 95, 350, 150, 44, "45 сек", theme.ACCENT, 24),
+            Button(cx - 245, 368, 150, 44, "15 сек", theme.ACCENT, 24),
+            Button(cx - 75, 368, 150, 44, "30 сек", theme.ACCENT, 24),
+            Button(cx + 95, 368, 150, 44, "45 сек", theme.ACCENT, 24),
         ]
         self.diff_buttons = [
-            Button(cx - 245, 424, 150, 44, "Бот: лёгкий", theme.PURPLE, 22),
-            Button(cx - 75, 424, 150, 44, "Бот: обычный", theme.PURPLE, 22),
-            Button(cx + 95, 424, 150, 44, "Бот: сложный", theme.PURPLE, 22),
+            Button(cx - 245, 436, 150, 44, "Бот: лёгкий", theme.PURPLE, 22),
+            Button(cx - 75, 436, 150, 44, "Бот: обычный", theme.PURPLE, 22),
+            Button(cx + 95, 436, 150, 44, "Бот: сложный", theme.PURPLE, 22),
         ]
-        self.btn_do_create = Button(cx - 260, 500, 250, 54, "СОЗДАТЬ", theme.GREEN, 28)
-        self.btn_cancel_create = Button(cx + 10, 500, 250, 54, "ОТМЕНА", theme.DARK_GRAY, 28)
+        self.btn_do_create = Button(cx - 260, 510, 250, 54, "СОЗДАТЬ", theme.GREEN, 28)
+        self.btn_cancel_create = Button(cx + 10, 510, 250, 54, "ОТМЕНА", theme.DARK_GRAY, 28)
 
         # Оверлей «Правила»
         self.btn_close_help = Button(cx - 120, 606, 240, 50, "ПОНЯТНО", theme.ACCENT, 26)
@@ -233,19 +233,19 @@ class MenuScene(Scene):
 
     def _draw_create_overlay(self, surface) -> None:
         cx = theme.SCREEN_W // 2
-        rect = pygame.Rect(cx - 310, 150, 620, 440)
+        rect = pygame.Rect(cx - 310, 150, 620, 460)
         draw_panel(surface, rect, 220)
-        title = theme.font(34).render("Новая игра", True, theme.GOLD)
+        title = theme.font(34, bold=True).render("Новая игра", True, theme.GOLD)
         surface.blit(title, title.get_rect(center=(cx, 180)))
 
         label = theme.font(24).render("Название лобби", True, theme.WHITE)
-        surface.blit(label, (cx - 250, 184))
+        surface.blit(label, (cx - 250, 200))
         self.create_input.draw(surface)
 
         self.lan_toggle.draw(surface)
         hint = theme.font(20).render(
             "Соперник найдёт вас автоматически в разделе «Найти игру»", True, theme.GRAY)
-        surface.blit(hint, hint.get_rect(center=(cx, 334)))
+        surface.blit(hint, hint.get_rect(center=(cx, 352)))
 
         for i, btn in enumerate(self.time_buttons):
             btn.draw(surface)
@@ -263,7 +263,7 @@ class MenuScene(Scene):
         cx = theme.SCREEN_W // 2
         rect = pygame.Rect(cx - 380, 120, 760, 560)
         draw_panel(surface, rect, 220)
-        title = theme.font(40).render("Как играть", True, theme.GOLD)
+        title = theme.font(40, bold=True).render("Как играть", True, theme.GOLD)
         surface.blit(title, title.get_rect(center=(cx, 160)))
 
         lines = [
@@ -296,7 +296,7 @@ class MenuScene(Scene):
         cx = theme.SCREEN_W // 2
         rect = pygame.Rect(cx - 280, 160, 560, 480)
         draw_panel(surface, rect, 220)
-        title = theme.font(40).render("Статистика", True, theme.GOLD)
+        title = theme.font(40, bold=True).render("Статистика", True, theme.GOLD)
         surface.blit(title, title.get_rect(center=(cx, 200)))
 
         s = self.app.stats

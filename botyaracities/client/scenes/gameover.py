@@ -86,7 +86,7 @@ class GameOverScene(Scene):
         draw_background(surface, self.app.stars, t)
         cx = theme.SCREEN_W // 2
 
-        title = theme.font(60).render("ИГРА ОКОНЧЕНА", True, theme.GOLD)
+        title = theme.font(60, bold=True).render("ИГРА ОКОНЧЕНА", True, theme.GOLD)
         pulse = 1 + 0.04 * math.sin(t * 3)
         scaled = pygame.transform.rotozoom(title, 0, pulse)
         surface.blit(scaled, scaled.get_rect(center=(cx, 130)))
@@ -115,8 +115,8 @@ class GameOverScene(Scene):
                 me = theme.font(20).render("(это вы)", True, theme.GRAY)
                 surface.blit(me, me.get_rect(center=(rect.centerx, rect.y + 68)))
 
-            score_surf = theme.font(56).render(str(score), True,
-                                               theme.GOLD if is_winner else theme.WHITE)
+            score_surf = theme.font(56, bold=True).render(str(score), True,
+                                                          theme.GOLD if is_winner else theme.WHITE)
             surface.blit(score_surf, score_surf.get_rect(center=(rect.centerx, rect.y + 125)))
             pts = theme.font(20).render("очков", True, theme.GRAY)
             surface.blit(pts, pts.get_rect(center=(rect.centerx, rect.y + 160)))

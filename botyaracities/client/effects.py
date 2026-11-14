@@ -101,7 +101,7 @@ class FloatingText:
         self.x = x
         self.y = y
         self.color = color
-        self.font = font(font_size)
+        self.font = font(font_size, bold=True)
         self.lifetime = lifetime
         self.max_lifetime = lifetime
         self.vy = -60
@@ -160,7 +160,7 @@ def draw_background(surface, stars, t) -> None:
 
 def draw_title_wave(surface, text, center_x, y, t, size=72) -> None:
     """Заголовок с волновым эффектом по буквам."""
-    f = font(size)
+    f = font(size, bold=True)
     total_w = 0
     char_surfs = []
     for i, ch in enumerate(text):

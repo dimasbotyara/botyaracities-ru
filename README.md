@@ -40,6 +40,7 @@ Two players take turns naming Russian cities. Each city must start with the last
 - **Fair host handover** — if the host leaves the lobby, the next player becomes the host
 
 ### 🔊 Sound & Juice
+- **Bundled game font** — Balsamiq Sans (regular + bold, SIL OFL) ships in `assets/fonts/`, so the game looks identical everywhere; falls back to the pygame default if the files are removed
 - **Synthesized sound effects** — clicks, accepts, rejects, timeouts, a win fanfare and a lose theme, all generated at runtime with zero audio files
 - **Sound toggle** persisted between sessions
 - **Animated aurora background** with drifting nebula circles and 150 twinkling stars
@@ -196,6 +197,7 @@ No dependencies beyond `pygame` (client) and `prompt_toolkit` (CLI tool).
 | Layer | Technology |
 |---|---|
 | **Client UI** | Pygame + scene system |
+| **Font** | Balsamiq Sans (SIL OFL), bundled in `botyaracities/client/assets/fonts/` |
 | **Server** | Python `socket` + `threading`, embeddable in the client process |
 | **LAN discovery** | UDP broadcast + localhost unicast, TTL-based lobbies |
 | **Client networking** | Background thread + message queue |
@@ -234,6 +236,9 @@ Edit `botyaracities/shared/cities_db.py` — just append to `RUSSIAN_CITIES`. Th
 
 ### Changing colors / theme
 All palette constants live in `botyaracities/client/theme.py`.
+
+### Swapping the font
+Drop your own `.ttf` files into `botyaracities/client/assets/fonts/` and update `FONT_REGULAR_FILE` / `FONT_BOLD_FILE` in `theme.py`. If the files are missing, the game silently falls back to pygame's built-in font.
 
 ---
 
