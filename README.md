@@ -2,11 +2,11 @@
 
 🇬🇧 **English** · [🇷🇺 Русский](README.ru.md)
 
-> **A LAN multiplayer "Cities of Russia" word game — play the classic word-chain with a friend over your local network.**
+> **A LAN multiplayer "Cities of Russia" word game — host a lobby in one click, friends find it automatically, or play offline against a bot.**
 
-Two players take turns naming Russian cities. Each city must start with the last letter of the previous one. Miss the 30-second timer or repeat a city and you lose a life. Three lives, and you're out. Pure Pygame client + asyncio TCP server + a bonus CLI city-search tool.
+Two players take turns naming Russian cities. Each city must start with the last letter of the previous one. Miss the timer or repeat a city and you lose a life. Three lives, and you're out. Pure Pygame client with an embedded server, UDP lobby auto-discovery, a bot opponent with three difficulty levels, synthesized sound effects and persistent stats.
 
-**⚠️ Linux / macOS / Windows. Uses raw TCP sockets — designed for LAN, not the public internet.**
+**⚠️ Linux / macOS / Windows. Uses raw TCP/UDP sockets — designed for LAN, not the public internet.**
 
 ---
 
@@ -19,43 +19,57 @@ Two players take turns naming Russian cities. Each city must start with the last
 - **No repeats** — once a city is named, it's off the board
 - **Score** = number of letters in the city you name (Ялта = +4, Москва = +6, Санкт-Петербург = +15)
 
-### 💖 Lives & Timer
-- **3 lives per player** — lose one on a timeout, keep playing
-- **30 seconds per turn** for the first 10 turns, **15 seconds** after — the game gets spicy fast
-- **Animated pulsing timer bar** — green → yellow → red as time runs out
-- **First to lose all 3 lives loses** — clean, dramatic, done
+### 🌐 Play Your Way
+- **Create game in one click** — the client spins up an embedded server in a background thread. No separate console process needed
+- **LAN auto-discovery** — the lobby broadcasts itself over UDP; other players see it appear live in the "Find game" list, with player counts and freshness
+- **Manual connect** — classic IP:port entry is still there, and the lobby screen shows your local IP and port to share
+- **Dedicated headless server** — `python server.py` for the old-school "run it on one machine" setup; auto-starts and auto-restarts matches
+- **Play with a bot** — add a bot to any lobby seat, or launch an instant offline match from the menu
+- **Three bot difficulties** — easy picks random cities; normal (70%) and hard try to leave you letters with the fewest remaining options
 
-### 🎨 Juice & Visuals
-- **Animated aurora background** with drifting nebula circles
-- **150 twinkling stars** scrolling across the screen
+### 💖 Lives, Timer & Hints
+- **3 lives per player** — lose one on a timeout, keep playing
+- **Configurable turn time** (15/30/45 s) chosen at lobby creation; after 10 turns it halves — the game gets spicy fast
+- **Animated pulsing timer bar** — green → yellow → red, with ticking sound in the last 5 seconds
+- **3 hints per game** — press the hint button and the server gives you a random valid city (no cheating against the rules!)
+
+### 🔁 Rematch & Lobbies
+- **Rematch in one click** — after the game over screen the host can instantly start a new match with the same players
+- **Back to lobby** — opponent left mid-game? Return to the lobby, add a bot, keep playing
+- **Lobby journal** — the embedded server streams its log right into the lobby screen
+- **Fair host handover** — if the host leaves the lobby, the next player becomes the host
+
+### 🔊 Sound & Juice
+- **Synthesized sound effects** — clicks, accepts, rejects, timeouts, a win fanfare and a lose theme, all generated at runtime with zero audio files
+- **Sound toggle** persisted between sessions
+- **Animated aurora background** with drifting nebula circles and 150 twinkling stars
 - **Particle system** — bursts on city accept, red explosion on reject, confetti on win
-- **Floating text** animations for scores, warnings, and life losses
-- **Screen shake** on errors, timeouts, and critical hits
-- **Glassmorphic panels** with inner highlights and glow effects
-- **Animated title** with per-character wave motion
-- **Big animated "next letter" indicator** that pulses and scales in
-- **Real-time opponent typing indicator** — see what they're typing as they type it
+- **Floating text** animations for scores, hints, warnings, and life losses
+- **Screen shake** on errors and timeouts
+- **Glassmorphic panels**, animated wave title, big pulsing "next letter" indicator
+- **Real-time opponent typing indicator** — see what they're typing as they type it (bots "type" too!)
+
+### 📊 Stats That Stick
+- Matches, wins, losses, draws, total cities named and best score — saved to `~/.config/botyaracities/stats.json`
+- Win rate calculated on the stats screen
+- Settings (name, lobby name, sound, last IP) persisted the same way
 
 ### 🧠 Smart Server Logic
 - **Auto-relaxation**: if no city exists starting with the required letter, the server picks a random available letter and warns both players
 - **Random first player** each match
 - **Fair validation** — rejects invalid cities, repeats, and wrong first letters with specific reason messages
-- **Graceful end-game** — proper cleanup, no dangling sockets, clean shutdown on disconnect
-- **Handles 2 players** — first come, first served, room closes when both join
+- **Graceful end-game** — clean shutdown on disconnect, win awarded to the remaining player
+- **Thread-safe sends** — every socket write is lock-protected; submits are race-free against turn transitions
 
 ### 🖥️ Bonus: CLI City Search Tool
-A separate `search.py` gives you an **interactive fuzzy-search CLI** for the entire city database:
-- Type to search, matches highlight in red
-- Arrow keys to navigate, Enter to insert into buffer
-- Built with `prompt_toolkit` — mouse support, scrollbar, custom theme
-- Perfect for cheating… er, "practicing"
+A separate `search.py` gives you an **interactive fuzzy-search CLI** for the entire city database (prompt_toolkit). Perfect for cheating… er, "practicing".
 
 ### 🌐 Network Protocol
-- **Simple JSON + 4-byte length prefix** over raw TCP (`protocol.py`)
-- **Async server** (`asyncio`) with per-player listener threads
-- **Synchronous client** using a dedicated receive thread
+- **Simple JSON + 4-byte length prefix** over raw TCP (`botyaracities/shared/protocol.py`)
+- **UDP discovery** (`botyaracities/shared/discovery.py`): broadcast + localhost unicast every 0.7 s, 4-second record TTL
 - **Typing events streamed in real time**
-- Protocol messages: `join`, `wait`, `game_start`, `turn_start`, `timer_tick`, `typing`, `submit`, `city_accepted`, `city_rejected`, `timeout`, `game_over`, `disconnect`
+- Lobby messages: `join`, `joined`, `lobby`, `start`, `add_bot`, `remove_bot`, `rematch`, `back_to_lobby`, `leave`
+- Game messages: `game_start`, `turn_start`, `timer_tick`, `typing`, `submit`, `hint`, `city_accepted`, `city_rejected`, `timeout`, `game_over`
 
 ---
 
@@ -82,25 +96,37 @@ pip install pygame prompt_toolkit
 
 ### Run a Match
 
-**Terminal 1 — start the server:**
+**The easy way — everything from one window:**
+
 ```bash
-python server.py
-# or with a custom port:
-python server.py 5555
+python main.py
 ```
 
-**Terminal 2 & 3 — start two clients:**
-```bash
-python client.py
-```
-
-In each client:
 1. Enter your name
-2. Enter the server IP (`localhost` if same machine, otherwise the LAN IP)
-3. Set the port (default `5555`)
-4. Hit **ПОДКЛЮЧИТЬСЯ**
+2. **Создать игру** — pick a lobby name, LAN visibility, turn time and bot difficulty → you're in the lobby
+3. Add a bot or wait for a friend: on their machine they run the game and hit **Найти игру** — your lobby appears in the list automatically
+4. Press **НАЧАТЬ ИГРУ** when both seats are filled
 
-The match starts automatically once both players are in.
+**The classic way — dedicated server:**
+
+```bash
+python server.py        # terminal 1 (headless, auto-starts matches)
+python main.py          # terminals 2 & 3 — both clients hit "Найти игру"
+```
+
+**Offline vs bot:**
+
+```bash
+python main.py          # → ИГРА С БОТОМ — instant match, no network at all
+```
+
+### Tests
+
+```bash
+python tests/test_smoke.py
+```
+
+Runs the full suite: rules, bot AI, lobby/match flow over real sockets, UDP discovery, and a headless client session (SDL dummy driver).
 
 ### Bonus: CLI Search
 
@@ -116,11 +142,14 @@ Type to search cities. Use `↑`/`↓` to navigate, `Enter` to insert, `Esc` to 
 
 | Screen | Key / Action |
 |--------|--------------|
-| **Menu** | Click to focus inputs, type your name / IP / port |
-| **Menu** | Click **ПОДКЛЮЧИТЬСЯ** or press it with mouse |
-| **Playing** | Type the city in the bottom input box |
-| **Playing** | `Enter` to submit, or click **ОТПРАВИТЬ** |
-| **Any** | `Alt+F4` / close window to quit |
+| **Menu** | Type your name; click a mode button |
+| **Create overlay** | Set lobby name / LAN visibility / turn time / bot difficulty |
+| **Find game** | Click a discovered lobby to join, or enter IP:port manually |
+| **Lobby** | Host: add/remove bot, start. Guest: wait. Esc or button to leave |
+| **Playing** | Type the city, `Enter` to submit or click **ОТПРАВИТЬ** |
+| **Playing** | **ПОДСКАЗКА** — reveal a valid city (3 per game) |
+| **Game over** | РЕВАНШ (host) / В ЛОББИ / В МЕНЮ |
+| **Any** | `Esc` — back/leave, close window to quit |
 
 ---
 
@@ -128,15 +157,37 @@ Type to search cities. Use `↑`/`↓` to navigate, `Enter` to insert, `Esc` to 
 
 ```
 botyaracities-ru/
-├── server.py          # 🎯 Game server — accepts 2 players, runs turn loop, validates cities
-├── client.py          # 🖼️ Pygame client — UI, particles, animations, network thread
-├── protocol.py        # 🔌 JSON-over-TCP: 4-byte length prefix + UTF-8 payload
-├── cities_db.py       # 📚 ~400 Russian cities + letter rules + normalization
-├── search.py          # 🔍 Bonus CLI fuzzy-search tool (prompt_toolkit)
-└── LICENSE
+├── main.py                        # 🎯 entry point — python main.py
+├── server.py                      # 🖥️ dedicated headless server CLI
+├── client.py                      # ↩️ legacy shim → main.py
+├── cities_db.py, protocol.py      # ↩️ legacy shims (search.py compatibility)
+├── botyaracities/
+│   ├── settings.py                # ⚙️ persisted settings + stats (JSON)
+│   ├── shared/
+│   │   ├── protocol.py            # 🔌 JSON-over-TCP: length prefix + UTF-8 payload
+│   │   ├── cities_db.py           # 📚 ~400 Russian cities + letter rules
+│   │   └── discovery.py           # 📡 UDP lobby announcer / browser
+│   ├── server/
+│   │   ├── rules.py               # 🧠 pure validation + BotAI (3 difficulties)
+│   │   ├── game.py                # ♻️ match loop: timer, hints, timeouts, bot moves
+│   │   └── lobby.py               # 🌐 LobbyServer: TCP accept, lobby, embedded hosting
+│   └── client/
+│       ├── app.py                 # 🪟 GameApp: window, scene switching, transitions
+│       ├── theme.py               # 🎨 palette + font cache
+│       ├── widgets.py             # 🔘 Button, InputBox, Toggle, panels, hearts
+│       ├── effects.py             # ✨ particles, floating text, stars, aurora
+│       ├── sound.py               # 🔊 synthesized SFX (no audio files)
+│       ├── connection.py          # 🧵 background client socket thread
+│       └── scenes/
+│           ├── menu.py            # 🏠 menu + create/help/stats overlays
+│           ├── join.py            # 🔍 live LAN lobby list + manual connect
+│           ├── lobby.py           # 🛋️ waiting room with slots & server journal
+│           ├── game.py            # 🎮 the match screen
+│           └── gameover.py        # 🏆 results, rematch, stats recording
+└── tests/test_smoke.py            # ✅ rules + server + discovery + headless client
 ```
 
-Five files. No dependencies except `pygame` (client) and `prompt_toolkit` (CLI tool).
+No dependencies beyond `pygame` (client) and `prompt_toolkit` (CLI tool).
 
 ---
 
@@ -144,19 +195,21 @@ Five files. No dependencies except `pygame` (client) and `prompt_toolkit` (CLI t
 
 | Layer | Technology |
 |---|---|
-| **Client UI** | Pygame |
-| **Server** | Python `socket` + `threading` |
-| **Client networking** | Background thread + lock-protected message queue |
+| **Client UI** | Pygame + scene system |
+| **Server** | Python `socket` + `threading`, embeddable in the client process |
+| **LAN discovery** | UDP broadcast + localhost unicast, TTL-based lobbies |
+| **Client networking** | Background thread + message queue |
 | **Protocol** | JSON + struct-packed length prefix over TCP |
+| **Sound** | Runtime-synthesized sine/square/triangle tones via `pygame.mixer` |
 | **City database** | Bundled Python list + normalized set + per-letter index |
-| **CLI tool** | prompt_toolkit |
-| **Persistence** | None — matches are ephemeral |
+| **Persistence** | JSON in `~/.config/botyaracities/` (settings + stats) |
+| **Tests** | unittest suite with real-socket server flow + SDL dummy client |
 
 ---
 
 ## 🧠 How the City Validation Works
 
-Every city goes through three checks on the server:
+Every city goes through three checks in `rules.py`:
 
 1. **Is it in the database?** — normalized lookup in `CITIES_SET`
 2. **Has it been used?** — checked against `used_cities`
@@ -164,70 +217,67 @@ Every city goes through three checks on the server:
 
 If it passes → city is added to `used_cities`, its last valid letter becomes the next required letter, and the player scores `len(city)` points.
 
-If the *next* required letter has **zero available cities** left, the server picks a random available letter and warns both players with a floating message. Smart, friendly, and prevents the game from deadlocking.
+If the *next* required letter has **zero available cities** left, the server picks a random available letter and warns both players. Smart, friendly, and prevents the game from deadlocking.
 
 ---
 
 ## 🔧 Customization
 
 ### Adding more cities
-Edit `cities_db.py` — just append to `RUSSIAN_CITIES`. The `CITIES_SET` and `CITIES_BY_LETTER` indexes are rebuilt automatically at import time.
+Edit `botyaracities/shared/cities_db.py` — just append to `RUSSIAN_CITIES`. The `CITIES_SET` and `CITIES_BY_LETTER` indexes are rebuilt automatically at import time.
 
-### Changing turn time
-Edit `GameServer.get_turn_time()` in `server.py`:
-```python
-def get_turn_time(self):
-    if self.turn_number < 10:
-        return 30
-    return 15
-```
+### Changing turn time / lives / hints
+`botyaracities/server/game.py`: `START_LIVES`, `DEFAULT_HINTS`, and the turn-time halving logic in `get_turn_time()`. The base time is a lobby setting (15/30/45 s).
 
-### Changing starting lives
-In `server.py`, modify `self.lives = [3, 3]`.
+### Making the bot smarter
+`botyaracities/server/rules.py`, class `BotAI` — the scoring loop evaluates every candidate by how many cities the opponent would have left on the resulting letter.
 
 ### Changing colors / theme
-All palette constants live at the top of `client.py` (`BG_DARK`, `ACCENT`, `GOLD`, etc.). Tweak, reload, done.
-
-### Adding more players
-Currently hard-coded for 2. Look at `listen(2)` in `server.py` and the client's `player_id` handling — the architecture supports N players with minor changes.
+All palette constants live in `botyaracities/client/theme.py`.
 
 ---
 
 ## 🐛 Troubleshooting
 
+**Lobby doesn't appear in the other player's list**
+- UDP port **5557** must be free on the client machine and reachable on your LAN (some routers/APs block broadcast between clients — "client isolation")
+- You can always connect manually: the lobby screen shows the host's IP and port
+
 **Can't connect between two machines**
-- Make sure the server is listening on `0.0.0.0` (default)
-- Check your firewall — port `5555` must be open on the server machine
-- Use the server's **LAN IP** (e.g. `192.168.1.42`), not `localhost`
+- The embedded server listens on `0.0.0.0`; check your firewall for TCP **5555** (or the port shown in the lobby screen)
+- Use the host's **LAN IP**, not `localhost`
+
+**Second lobby on the same machine won't bind port 5555**
+- It automatically falls back to an ephemeral port — discovery still works, and the lobby screen shows the actual port
 
 **"Это не город из базы!" on a real city**
-- The database has ~400 cities. Uncommon ones might be missing — add them to `cities_db.py` and restart the server.
+- The database has ~400 cities. Uncommon ones might be missing — add them to `botyaracities/shared/cities_db.py`
 
-**Pygame window is black on launch**
-- Ensure `pygame` is installed in the same venv you launched the client with.
-- On HiDPI displays, you may need `SDL_VIDEO_X11_SCALING=1 python client.py`.
+**No sound**
+- Check the sound toggle in the menu corner; make sure your audio device works with SDL
 
 **Search tool crashes on import**
 - `pip install prompt_toolkit` — the search tool is a separate optional dependency.
-
-**Timer keeps ticking during lag**
-- The server sends `timer_tick` messages every 300ms; the client trusts these, so a laggy connection will show frozen time. Server-side timeout still fires correctly.
 
 ---
 
 ## 🚧 Roadmap
 
 - ⬜ Support for 3+ players
-- ⬜ Global leaderboard (persisted across matches)
-- ⬜ More languages (world cities, not just Russia)
-- ⬜ Sound effects for accept / reject / timeout
 - ⬜ Reconnect support if a player drops
+- ⬜ World cities mode (not just Russia)
+- ⬜ Per-player stats profiles
+- ✅ ~~In-game lobby creation~~
+- ✅ ~~LAN auto-discovery~~
+- ✅ ~~Bot opponent~~
+- ✅ ~~Sound effects~~
+- ✅ ~~Persistent stats/leaderboard~~
 
 ---
 
 ## ⚠️ Disclaimer
 
-This is a hobby project. It uses **unencrypted TCP sockets** and is intended **for trusted LANs only**. Do not expose `server.py` to the public internet without adding TLS and rate limiting.
+This is a hobby project. It uses **unencrypted TCP/UDP sockets** and is intended **for trusted LANs only**. Do not expose the server to the public internet without adding TLS and rate limiting.
 
 ---
 
