@@ -1,0 +1,5 @@
+# Build dependencies for standalone executables (PyInstaller)
+# Install: pip install -r requirements.txt -r requirements-build.txt
+# Build:   python scripts/build_release.py
+pyinstaller>=6.0,<7
+pillow>=10.0        # иконка: scripts/make_icon.py + конвертация в .ico/.icns при сборке
