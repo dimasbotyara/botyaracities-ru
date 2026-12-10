@@ -3,6 +3,7 @@
 Внимание: в шрифтах pygame нет emoji-глифов — иконки рисуем фигурами,
 а не символами.
 """
+import sys
 from pathlib import Path
 
 import pygame
@@ -29,7 +30,30 @@ PURPLE = (170, 120, 255)
 
 # Встроенный шрифт (Balsamiq Sans, SIL OFL — см. assets/fonts/OFL.txt).
 # Если файлы вдруг отсутствуют, игра молча откатится на дефолтный шрифт pygame.
-FONTS_DIR = Path(__file__).parent / "assets" / "fonts"
+def _find_fonts_dir() -> Path:
+    """Найти папку со шрифтами и в исходниках, и в собранном PyInstaller-бандле.
+
+    В исходниках:  botyaracities/client/assets/fonts (относительно этого файла).
+    В --onefile:   sys._MEIPASS/botyaracities/client/assets/fonts (распаковка при старте).
+    В --onedir/.app: рядом с исполняемым файлом или внутри бандла.
+    """
+    candidates = [Path(__file__).resolve().parent / "assets" / "fonts"]
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        candidates.append(Path(meipass) / "botyaracities" / "client" / "assets" / "fonts")
+        candidates.append(Path(meipass) / "assets" / "fonts")
+    if getattr(sys, "frozen", False):
+        exe_dir = Path(sys.executable).resolve().parent
+        candidates.append(exe_dir / "botyaracities" / "client" / "assets" / "fonts")
+        candidates.append(exe_dir / "assets" / "fonts")
+        candidates.append(exe_dir / "_internal" / "botyaracities" / "client" / "assets" / "fonts")
+    for c in candidates:
+        if (c / "BalsamiqSans-Regular.ttf").is_file():
+            return c
+    return candidates[0]
+
+
+FONTS_DIR = _find_fonts_dir()
 FONT_REGULAR_FILE = FONTS_DIR / "BalsamiqSans-Regular.ttf"
 FONT_BOLD_FILE = FONTS_DIR / "BalsamiqSans-Bold.ttf"
 

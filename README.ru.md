@@ -129,10 +129,10 @@ python main.py          # → ИГРА С БОТОМ — мгновенный м
 ### Тесты
 
 ```bash
-python tests/test_smoke.py
+python -m unittest discover -s tests
 ```
 
-Полный набор: правила, ИИ бота, поток лобби/матча через настоящие сокеты, UDP-поиск и headless-сессия клиента (SDL dummy-драйвер).
+Полный набор: правила, ИИ бота, поток лобби/матча через настоящие сокеты, UDP-поиск, headless-сессия клиента (SDL dummy-драйвер), а также проверка ресурсов, путей и папки конфигов.
 
 ### Бонус: CLI-поиск
 
@@ -141,6 +141,42 @@ python search.py
 ```
 
 Печатай для поиска городов. `↑`/`↓` — навигация, `Enter` — вставить, `Esc` — выход.
+
+---
+
+## 📦 Релизы и сборка
+
+Готовые standalone-сборки (Python и pygame внутри, ничего ставить не нужно) публикуются в [GitHub Releases](https://github.com/dimasbotyara/botyaracities-ru/releases):
+
+| Платформа | Артефакт |
+|-----------|----------|
+| Windows | `botyaracities-<версия>-windows-x86_64.zip` → внутри `botyaracities.exe` |
+| macOS | `botyaracities-<версия>-macos-arm64.zip` → внутри `botyaracities.app` |
+| Linux | `botyaracities-<версия>-linux-x86_64.tar.gz` (бинарник) и `botyaracities_<версия>_amd64.deb` (пакет) |
+
+Релизы делаются автоматически: push тега `vX.Y.Z` запускает GitHub Actions (`.github/workflows/release.yml`) — тесты, сборка на всех трёх ОС через PyInstaller, публикация релиза с артефактами и контрольными суммами SHA256.
+
+```bash
+git tag v2.0.0
+git push origin v2.0.0   # → CI соберёт и опубликует релиз
+```
+
+Локальная сборка под текущую ОС:
+
+```bash
+pip install -r requirements.txt -r requirements-build.txt
+python scripts/build_release.py   # артефакты появятся в dist/
+```
+
+Конфиги и статистика (`settings.json`, `stats.json`) хранятся в папке конфигов ОС, а не в корне проекта:
+
+| ОС | Путь |
+|----|------|
+| Windows | `%APPDATA%\botyaracities\` |
+| macOS | `~/Library/Application Support/botyaracities/` |
+| Linux | `$XDG_CONFIG_HOME/botyaracities/` или `~/.config/botyaracities/` |
+
+Переопределить можно переменной окружения `BOTYARACITIES_CONFIG_DIR`.
 
 ---
 

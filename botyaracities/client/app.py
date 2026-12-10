@@ -33,6 +33,12 @@ class GameApp:
         pygame.init()
         self.screen = pygame.display.set_mode((theme.SCREEN_W, theme.SCREEN_H))
         pygame.display.set_caption(f"{GAME_TITLE} — Онлайн")
+        try:
+            icon_path = theme.FONTS_DIR.parent / "icon.png"
+            if icon_path.is_file():
+                pygame.display.set_icon(pygame.image.load(str(icon_path)))
+        except pygame.error:
+            pass
         self.clock = pygame.time.Clock()
 
         self.settings = Settings()

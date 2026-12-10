@@ -1,0 +1,2 @@
+include README.md README.ru.md LICENSE requirements.txt requirements-build.txt
+recursive-include botyaracities/client/assets/fonts *.ttf *.txt

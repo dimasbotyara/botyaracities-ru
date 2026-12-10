@@ -1,0 +1,7 @@
+# Runtime dependencies for botyaracities-ru
+# Install: pip install -r requirements.txt
+# Python 3.10+ required (uses str | None unions)
+
+pygame>=2.5,<3
+# Optional: only needed for the CLI city search tool (search.py)
+prompt_toolkit>=3.0,<4
