@@ -27,6 +27,15 @@ import tarfile
 import zipfile
 from pathlib import Path
 
+# Windows-консоли по умолчанию cp1252 и не кодируют кириллицу — принудительно
+# UTF-8, чтобы логи сборки не падали с UnicodeEncodeError.
+for _s in (sys.stdout, sys.stderr):
+    if _s is not None and hasattr(_s, "reconfigure"):
+        try:
+            _s.reconfigure(encoding="utf-8", errors="replace")
+        except (ValueError, OSError):
+            pass
+
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
 BUILD = ROOT / "build"
