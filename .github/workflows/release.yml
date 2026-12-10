@@ -64,7 +64,12 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: release-${{ matrix.name }}
-          path: dist/*
+          # только готовые архивы; «сырой» вывод PyInstaller (exe/.app/бинарник)
+          # в dist/ остаётся, но в релиз не попадает
+          path: |
+            dist/*.zip
+            dist/*.tar.gz
+            dist/*.deb
           if-no-files-found: error
 
   release:
@@ -86,8 +91,8 @@ jobs:
         run: |
           mkdir -p artifacts
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --dir artifacts
-          # каждая папка — имя артефакта; раскладываем файлы в один каталог
-          find artifacts -mindepth 2 -type f -exec mv {} artifacts/ \;
+          # каждая папка — имя артефакта; раскладываем только архивы в один каталог
+          find artifacts -mindepth 2 -type f \( -name "*.zip" -o -name "*.tar.gz" -o -name "*.deb" \) -exec mv {} artifacts/ \;
           find artifacts -mindepth 1 -type d -exec rm -rf {} +
           ls -la artifacts/
       - name: Контрольные суммы SHA256
