@@ -124,10 +124,10 @@ python main.py          # → ИГРА С БОТОМ — instant match, no netwo
 ### Tests
 
 ```bash
-python tests/test_smoke.py
+python -m unittest discover -s tests
 ```
 
-Runs the full suite: rules, bot AI, lobby/match flow over real sockets, UDP discovery, and a headless client session (SDL dummy driver).
+Runs the full suite: rules, bot AI, lobby/match flow over real sockets, UDP discovery, a headless client session (SDL dummy driver), plus resource lookup, path hygiene and config-directory checks.
 
 ### Bonus: CLI Search
 
@@ -136,6 +136,42 @@ python search.py
 ```
 
 Type to search cities. Use `↑`/`↓` to navigate, `Enter` to insert, `Esc` to quit.
+
+---
+
+## 📦 Releases & Builds
+
+Standalone builds (Python and pygame bundled — nothing to install) are published on [GitHub Releases](https://github.com/dimasbotyara/botyaracities-ru/releases):
+
+| Platform | Artifact |
+|----------|----------|
+| Windows | `botyaracities-<version>-windows-x86_64.zip` → `botyaracities.exe` |
+| macOS | `botyaracities-<version>-macos-arm64.zip` → `botyaracities.app` |
+| Linux | `botyaracities-<version>-linux-x86_64.tar.gz` (binary) and `botyaracities_<version>_amd64.deb` (package) |
+
+Releases are automated: pushing a `vX.Y.Z` tag triggers GitHub Actions (`.github/workflows/release.yml`) — tests, builds on all three OSes via PyInstaller, and a published release with artifacts and SHA256 checksums.
+
+```bash
+git tag v2.0.0
+git push origin v2.0.0   # → CI builds and publishes the release
+```
+
+Build locally for the current OS:
+
+```bash
+pip install -r requirements.txt -r requirements-build.txt
+python scripts/build_release.py   # artifacts land in dist/
+```
+
+Config and stats (`settings.json`, `stats.json`) live in the OS config directory, not the project root:
+
+| OS | Path |
+|----|------|
+| Windows | `%APPDATA%\botyaracities\` |
+| macOS | `~/Library/Application Support/botyaracities/` |
+| Linux | `$XDG_CONFIG_HOME/botyaracities/` or `~/.config/botyaracities/` |
+
+Override with the `BOTYARACITIES_CONFIG_DIR` environment variable.
 
 ---
 
