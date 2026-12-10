@@ -13,6 +13,9 @@ on:
 permissions:
   contents: write
 
+env:
+  PYTHONUTF8: "1"  # вывод сборки/тестов с кириллицей не должен падать на Windows
+
 jobs:
   test:
     name: Тесты
