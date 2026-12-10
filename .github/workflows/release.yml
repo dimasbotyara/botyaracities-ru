@@ -72,12 +72,24 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write   # создание релиза и загрузка файлов
+      actions: read     # скачивание артефактов этого workflow run
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v8
-        with:
-          path: artifacts
-          merge-multiple: true
+      # Скачивание через gh CLI (REST API) вместо actions/download-artifact:
+      # встроенный клиент artifact-сервиса стабильно падал с
+      # "Artifact download failed after 5 retries".
+      - name: Скачать артефакты сборок
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p artifacts
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --dir artifacts
+          # каждая папка — имя артефакта; раскладываем файлы в один каталог
+          find artifacts -mindepth 2 -type f -exec mv {} artifacts/ \;
+          find artifacts -mindepth 1 -type d -exec rm -rf {} +
+          ls -la artifacts/
       - name: Контрольные суммы SHA256
         run: cd artifacts && sha256sum * > SHA256SUMS.txt
       - name: Создание GitHub Release
