@@ -14,7 +14,7 @@ Two players take turns naming Russian cities. Each city must start with the last
 
 ### 🎮 Core Gameplay
 - **Classic word-chain rules** — name a city starting with the last letter of the previous one
-- **Auto-validated** against a bundled database of **~400 real Russian cities** (from Абакан to Яхрома)
+- **Auto-validated** against a bundled database of **1,200+ real Russian cities** (from Абакан to Яхрома)
 - **Forbidden letters** (`ь`, `ъ`, `ы`, `й`, `ё`) auto-skipped — the game picks the previous real letter
 - **No repeats** — once a city is named, it's off the board
 - **Score** = number of letters in the city you name (Ялта = +4, Москва = +6, Санкт-Петербург = +15)
@@ -202,7 +202,7 @@ botyaracities-ru/
 │   ├── settings.py                # ⚙️ persisted settings + stats (JSON)
 │   ├── shared/
 │   │   ├── protocol.py            # 🔌 JSON-over-TCP: length prefix + UTF-8 payload
-│   │   ├── cities_db.py           # 📚 ~400 Russian cities + letter rules
+│   │   ├── cities_db.py           # 📚 1,200+ Russian cities + letter rules
 │   │   └── discovery.py           # 📡 UDP lobby announcer / browser
 │   ├── server/
 │   │   ├── rules.py               # 🧠 pure validation + BotAI (3 difficulties)
@@ -292,7 +292,7 @@ Drop your own `.ttf` files into `botyaracities/client/assets/fonts/` and update 
 - It automatically falls back to an ephemeral port — discovery still works, and the lobby screen shows the actual port
 
 **"Это не город из базы!" on a real city**
-- The database has ~400 cities. Uncommon ones might be missing — add them to `botyaracities/shared/cities_db.py`
+- The database has 1,200+ cities. Uncommon ones might be missing — add them to `botyaracities/shared/cities_db.py`
 
 **No sound**
 - Check the sound toggle in the menu corner; make sure your audio device works with SDL
