@@ -7,7 +7,7 @@ botyaracities — сетевая игра "Города России" на Pygam
   client  — Pygame-интерфейс, сцены, эффекты, звук.
 """
 
-__version__ = "2.0.0"
+__version__ = "2.0.1"
 GAME_TITLE = "Города России"
 DEFAULT_TCP_PORT = 5555
 DISCOVERY_PORT = 5557
