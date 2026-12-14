@@ -122,6 +122,40 @@ class TestRules(unittest.TestCase):
         self.assertEqual(get_required_letter("Йошкар-Ола"), "А")
         self.assertEqual(get_required_letter("Москва"), "А")
 
+    def test_cities_db_is_healthy(self):
+        """База городов: крупная, без дублей и мусора, покрывает все буквы."""
+        from botyaracities.shared.cities_db import (
+            CITIES_BY_LETTER,
+            CITIES_SET,
+            RUSSIAN_CITIES,
+            normalize,
+        )
+        self.assertGreaterEqual(len(RUSSIAN_CITIES), 1000)
+        # нет дублей с учётом нормализации (ё -> е)
+        self.assertEqual(len(CITIES_SET), len(RUSSIAN_CITIES))
+        # индекс по буквам согласован с основным списком
+        indexed = [c for cities in CITIES_BY_LETTER.values() for c in cities]
+        self.assertEqual(sorted(indexed), sorted(RUSSIAN_CITIES))
+        # названия без лишних пробелов и с заглавной буквы
+        for city in RUSSIAN_CITIES:
+            self.assertEqual(city, city.strip())
+            self.assertEqual(city[0], city[0].upper(), city)
+            self.assertEqual(city, normalize(city)[0].upper() + city[1:], city)
+
+    def test_newly_added_cities_validate(self):
+        """Города, которых раньше не было в базе, теперь принимаются."""
+        from botyaracities.server.rules import validate_city
+        for city, letter in (
+            ("Оха", "О"),
+            ("Абаза", "А"),
+            ("Севастополь", "С"),
+            ("Советская Гавань", None),
+            ("Юрьев-Польский", "Ю"),
+            ("Тольятти", "Т"),
+        ):
+            ok, reason = validate_city(city, set(), letter)
+            self.assertTrue(ok, (city, reason))
+
 
 class TestServerFlow(unittest.TestCase):
     def setUp(self):
