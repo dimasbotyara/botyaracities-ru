@@ -71,6 +71,9 @@ A separate `search.py` gives you an **interactive fuzzy-search CLI** for the ent
 - **Typing events streamed in real time**
 - Lobby messages: `join`, `joined`, `lobby`, `start`, `add_bot`, `remove_bot`, `rematch`, `back_to_lobby`, `leave`
 - Game messages: `game_start`, `turn_start`, `timer_tick`, `typing`, `submit`, `hint`, `city_accepted`, `city_rejected`, `timeout`, `game_over`
+- `game_over` carries `winner`, `scores`, `lives`, `players`, plus `cities_named` and `host_id`, so the result screen (and the stats file) is complete even if it arrives before the next lobby update
+- `joined` is the connection acknowledgement: a refused join (lobby full / match in progress) answers with `error` and the client surfaces that reason instead of a generic "connection lost"
+- A client leaving always sends `leave` and shuts the socket down, so the peer learns about it immediately (no ghost seat)
 
 ---
 
@@ -127,7 +130,7 @@ python main.py          # → ИГРА С БОТОМ — instant match, no netwo
 python -m unittest discover -s tests
 ```
 
-Runs the full suite: rules, bot AI, lobby/match flow over real sockets, UDP discovery, a headless client session (SDL dummy driver), plus resource lookup, path hygiene and config-directory checks.
+Runs the full suite: rules, bot AI, lobby/match flow over real sockets, UDP discovery, headless client sessions (SDL dummy driver), regression tests for the connection/leave/game-over paths, plus resource lookup, path hygiene and config-directory checks.
 
 ### Bonus: CLI Search
 

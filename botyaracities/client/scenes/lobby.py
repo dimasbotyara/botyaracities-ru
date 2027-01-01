@@ -89,6 +89,7 @@ class LobbyScene(Scene):
         mtype = msg.get("type")
         if mtype == "lobby":
             self.lobby = msg["lobby"]
+            self.app.note_lobby(msg)
             self._maybe_auto_setup()
             self._announce_players()
             return True

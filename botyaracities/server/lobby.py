@@ -98,21 +98,35 @@ class LobbyServer:
             if self.phase == "closed":
                 return
             self.phase = "closed"
+            players = list(self.players)
+            threads = [t for t in self._threads if t is not threading.current_thread()]
+            self._threads = []
         self._closed.set()
         if self._announcer:
             self._announcer.stop()
         if self._server_sock:
             try:
+                # shutdown будит поток, зависший в accept(), иначе close()
+                # в CPython может быть отложен и поток останется висеть.
+                self._server_sock.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            try:
                 self._server_sock.close()
             except OSError:
                 pass
-        with self.lock:
-            for p in self.players:
-                if p and p.sock:
-                    try:
-                        p.sock.close()
-                    except OSError:
-                        pass
+        for p in players:
+            if p and p.sock:
+                try:
+                    p.sock.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+                try:
+                    p.sock.close()
+                except OSError:
+                    pass
+        for t in threads:
+            t.join(0.5)
         self.log("Сервер остановлен")
 
     def log(self, msg: str) -> None:
@@ -227,7 +241,11 @@ class LobbyServer:
         t = threading.Thread(target=self._reader_loop, args=(player,),
                              daemon=True, name=f"reader-{seat}")
         t.start()
-        self._threads.append(t)
+        with self.lock:
+            # выбрасываем уже завершившиеся: выделенный сервер живёт долго,
+            # а игроки за это время подключаются не один раз
+            self._threads = [th for th in self._threads if th.is_alive()]
+            self._threads.append(t)
 
         # Выделенный сервер: стартуем, как только оба места заняты.
         if self.auto_start and self.occupied_seats() == len(self.players):
@@ -365,6 +383,8 @@ class LobbyServer:
             self._game_over_sent = True
             self.phase = "gameover"
             names = [p.name if p else "—" for p in self.players]
+            host_id = self.host_seat()
+            cities_named = len(self.match.used_cities) if self.match else 0
         self.log(f"Игра завершена: {reason}")
         self.broadcast({
             "type": "game_over",
@@ -373,6 +393,9 @@ class LobbyServer:
             "scores": list(scores),
             "lives": list(lives),
             "players": names,
+            # клиент показывает экран конца матча, не дожидаясь нового «лобби»
+            "host_id": host_id,
+            "cities_named": cities_named,
         })
 
     # ------------------------------------------------------------------
@@ -399,7 +422,8 @@ class LobbyServer:
 
         if phase == "playing" and match and not match.aborted:
             other = 1 - player.seat
-            other_p = self.players[other]
+            with self.lock:
+                other_p = self.players[other] if 0 <= other < len(self.players) else None
             if other_p is not None:
                 match.aborted = True
                 self.finish_match(f"{player.name} покинул игру. {other_p.name} победил!",

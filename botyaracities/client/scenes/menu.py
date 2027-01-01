@@ -43,8 +43,10 @@ class MenuScene(Scene):
         self.create_input.text = self.app.settings.lobby_name()
         self.lan_toggle = Toggle(cx - 230, 312, "Показывать лобби в локальной сети",
                                  bool(self.app.settings.get("lan_visible")), width=460)
-        self.turn_time = int(self.app.settings.get("turn_time") or 30)
-        self.difficulty = "normal"
+        stored_time = int(self.app.settings.get("turn_time") or 30)
+        self.turn_time = stored_time if stored_time in (15, 30, 45) else 30
+        stored_diff = str(self.app.settings.get("bot_difficulty") or "normal")
+        self.difficulty = stored_diff if stored_diff in ("easy", "normal", "hard") else "normal"
         self.time_buttons = [
             Button(cx - 245, 368, 150, 44, "15 сек", theme.ACCENT, 24),
             Button(cx - 75, 368, 150, 44, "30 сек", theme.ACCENT, 24),
@@ -139,8 +141,15 @@ class MenuScene(Scene):
 
     def _save_prefs(self) -> None:
         name = self.name_input.text.strip()[:16] or "Игрок"
-        self.app.settings.set("player_name", name)
-        self.app.settings.set("lobby_name", self.create_input.text.strip()[:32])
+        # настройки матча тоже переживают запуск — иначе «ИГРА С БОТОМ» и окно
+        # «Создать игру» каждый раз возвращаются к значениям по умолчанию
+        self.app.settings.set_many(
+            player_name=name,
+            lobby_name=self.create_input.text.strip()[:32],
+            lan_visible=bool(self.lan_toggle.value),
+            turn_time=int(self.turn_time),
+            bot_difficulty=self.difficulty,
+        )
 
     def _go_join(self) -> None:
         self._save_prefs()
@@ -161,7 +170,8 @@ class MenuScene(Scene):
         self._save_prefs()
         name = self.app.settings.player_name()
         port = self.app.host_game(f"Игра {name}", lan_visible=False,
-                                  turn_time=int(self.app.settings.get("turn_time") or 30))
+                                  turn_time=int(self.app.settings.get("turn_time") or 30),
+                                  bot_difficulty=self.difficulty)
         if self.app.connect_to("127.0.0.1", port, name):
             self.app.switch_scene("lobby", auto_add_bot=True, auto_start=True)
         else:

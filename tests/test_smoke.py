@@ -46,6 +46,16 @@ class FakeClient:
     def send(self, data):
         send_message_sync(self.sock, data)
 
+    def close(self):
+        try:
+            self.sock.shutdown(socket.SHUT_WR)
+        except OSError:
+            pass
+        try:
+            self.sock.close()
+        except OSError:
+            pass
+
     def _advance(self):
         """Просмотреть сообщения с курсора, вернуть (сообщения, обновлённый курсор)."""
         seen = []
@@ -161,22 +171,31 @@ class TestServerFlow(unittest.TestCase):
     def setUp(self):
         from botyaracities.server.lobby import LobbyServer
         self.servers = []
+        self.clients = []
         self.srv = LobbyServer("Тест-лобби", lan_visible=False, turn_time=12)
         self.port = self.srv.start()
         self.servers.append(self.srv)
 
+    def client(self, name):
+        """FakeClient, который будет закрыт в tearDown (иначе ResourceWarning)."""
+        client = FakeClient(self.port, name)
+        self.clients.append(client)
+        return client
+
     def tearDown(self):
+        for c in self.clients:
+            c.close()
         for s in self.servers:
             s.close()
         time.sleep(0.2)
 
     def test_lobby_and_match(self):
-        a = FakeClient(self.port, "Аня")
+        a = self.client("Аня")
         joined = a.wait("joined")
         self.assertIsNotNone(joined, "нет ответа joined")
         self.assertEqual(joined["player_id"], 0)
 
-        b = FakeClient(self.port, "Боря")
+        b = self.client("Боря")
         self.assertEqual(b.wait("joined")["player_id"], 1)
 
         lobby = a.wait_lobby(lambda lb: all(p["name"] for p in lb["players"]))
@@ -236,7 +255,7 @@ class TestServerFlow(unittest.TestCase):
         self.assertIsNotNone(a.wait("turn_start", timeout=25))
 
     def test_bot_match(self):
-        a = FakeClient(self.port, "Хост")
+        a = self.client("Хост")
         self.assertIsNotNone(a.wait("joined"))
         a.send({"type": "add_bot"})
         lobby = a.wait_lobby(lambda lb: lb["players"][1] and lb["players"][1]["is_bot"])
@@ -280,8 +299,8 @@ class TestServerFlow(unittest.TestCase):
         return ""
 
     def test_leave_during_game(self):
-        a = FakeClient(self.port, "Аня")
-        b = FakeClient(self.port, "Боря")
+        a = self.client("Аня")
+        b = self.client("Боря")
         a.wait("joined")
         b.wait("joined")
         a.send({"type": "start"})
@@ -303,8 +322,8 @@ class TestServerFlow(unittest.TestCase):
         self.assertIsNotNone(a.wait("game_start"))
 
     def test_timeout_loses_life(self):
-        a = FakeClient(self.port, "Аня")
-        b = FakeClient(self.port, "Боря")
+        a = self.client("Аня")
+        b = self.client("Боря")
         a.wait("joined")
         b.wait("joined")
         a.send({"type": "start"})

@@ -62,6 +62,21 @@ FONT_BOLD_FILE = FONTS_DIR / "BalsamiqSans-Bold.ttf"
 FONT_SIZE_FACTOR = 0.85
 
 _font_cache: dict[tuple[int, bool], pygame.font.Font] = {}
+_gradient_cache: dict[tuple, pygame.Surface] = {}
+
+
+def _drop_caches() -> None:
+    """Сбросить кэш при pygame.quit().
+
+    Шрифты и поверхности живут внутри SDL: после завершения подсистемы
+    закэшированные объекты становятся висячими указателями, и первый же
+    render() после повторного pygame.init() ловит SegmentationFault.
+    """
+    _font_cache.clear()
+    _gradient_cache.clear()
+
+
+pygame.register_quit(_drop_caches)
 
 
 def font(size: int, bold: bool = False) -> pygame.font.Font:
@@ -84,11 +99,23 @@ def font(size: int, bold: bool = False) -> pygame.font.Font:
 
 
 def draw_gradient(surface: pygame.Surface, top=BG_GRADIENT_TOP, bot=BG_GRADIENT_BOT) -> None:
-    """Вертикальный градиент (кэшируется в поверхность)."""
-    h = surface.get_height()
-    grad = pygame.Surface((surface.get_width(), h))
-    for y in range(h):
-        ratio = y / h
-        color = tuple(int(top[i] * (1 - ratio) + bot[i] * ratio) for i in range(3))
-        pygame.draw.line(grad, color, (0, y), (surface.get_width(), y))
+    """Вертикальный градиент (кэшируется в поверхность).
+
+    Пересобирать 800 линий каждый кадр нельзя: на этом теряется ~40% кадра.
+    Готовая поверхность кэшируется по размеру и цветам.
+    """
+    w, h = surface.get_size()
+    if w <= 0 or h <= 0:
+        return
+    key = (w, h, tuple(top), tuple(bot))
+    grad = _gradient_cache.get(key)
+    if grad is None:
+        grad = pygame.Surface((w, h))
+        for y in range(h):
+            ratio = y / h
+            color = tuple(int(top[i] * (1 - ratio) + bot[i] * ratio) for i in range(3))
+            pygame.draw.line(grad, color, (0, y), (w, y))
+        if len(_gradient_cache) > 8:          # экран один — раздуваться нечему
+            _gradient_cache.clear()
+        _gradient_cache[key] = grad
     surface.blit(grad, (0, 0))

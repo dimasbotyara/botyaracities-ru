@@ -78,6 +78,7 @@ DEFAULT_SETTINGS = {
     "lobby_name": "",
     "lan_visible": True,
     "turn_time": 30,
+    "bot_difficulty": "normal",
 }
 
 
@@ -115,6 +116,11 @@ class Settings:
         self._data[key] = value
         _write_json(SETTINGS_FILE, self._data)
 
+    def set_many(self, **values) -> None:
+        """Несколько настроек за одну запись на диск."""
+        self._data.update(values)
+        _write_json(SETTINGS_FILE, self._data)
+
     def player_name(self) -> str:
         name = str(self.get("player_name") or "").strip()
         return name[:16] if name else "Игрок"
@@ -135,18 +141,30 @@ DEFAULT_STATS = {
 }
 
 
+def _as_int(value, default: int = 0) -> int:
+    """Число из файла статистики: битые/ручные правки не должны ронять игру."""
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
 class Stats:
     """Накопленная статистика матчей."""
 
     def __init__(self):
-        self._data = dict(DEFAULT_STATS)
-        self._data.update(_read_json(STATS_FILE, DEFAULT_STATS))
+        raw = _read_json(STATS_FILE, DEFAULT_STATS)
+        self._data = {key: _as_int(raw.get(key), default)
+                      for key, default in DEFAULT_STATS.items()}
 
     def get(self, key: str):
         return self._data.get(key, 0)
 
     def record_match(self, *, won: bool | None, cities: int, score: int, streak: int = 0) -> None:
         d = self._data
+        cities = _as_int(cities)
+        score = _as_int(score)
+        streak = _as_int(streak)
         d["games"] += 1
         if won is True:
             d["wins"] += 1
