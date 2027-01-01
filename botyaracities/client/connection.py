@@ -59,30 +59,50 @@ class NetClient:
         return client
 
     def _await_join(self, timeout: float) -> None:
-        """Дождаться `joined` (или прочитать причину отказа) до загрузки сцены."""
+        """Дождаться `joined` либо причины отказа — ещё до загрузки сцены.
+
+        Сервер всегда отправляет `error` до закрытия сокета, поэтому перед
+        тем как пожаловаться на «обрыв», очередь вычищаем до конца: поток
+        приёма мог положить причину уже после того, как мы заглянули в пустую
+        очередь, и иначе настоящая причина отказа терялась бы за абстрактным
+        «соединение потеряно».
+        """
         deferred: list[dict] = []
-        try:
-            deadline = time.monotonic() + timeout
-            while time.monotonic() < deadline:
-                try:
-                    msg = self.messages.get(timeout=0.25)
-                except queue.Empty:
-                    if not self.alive:
-                        raise OSError("Сервер закрыл соединение при подключении")
-                    continue
+
+        def consume(msgs: list[dict]) -> bool:
+            """True — подключение подтверждено; OSError — сервер отказал."""
+            for msg in msgs:
                 mtype = msg.get("type")
                 if mtype == "joined":
                     self.player_id = msg.get("player_id")
-                    return                  # ack не отдаём сценам — он уже учтён
+                    return True             # ack сценам не нужен — он уже учтён
                 if mtype == "error":
                     raise OSError(str(msg.get("message") or "Сервер отказал в подключении"))
                 if mtype == "disconnected":
                     raise OSError("Сервер закрыл соединение при подключении")
-                deferred.append(msg)        # не наше сообщение — отложим
+                deferred.append(msg)        # не наше сообщение — вернём в очередь
+            return False
+
+        deadline = time.monotonic() + timeout
+        try:
+            while True:
+                try:
+                    msg = self.messages.get(timeout=0.25)
+                except queue.Empty:
+                    if consume(self.poll()):
+                        return
+                    if not self.alive:
+                        raise OSError("Сервер закрыл соединение при подключении")
+                    if time.monotonic() >= deadline:
+                        raise OSError("Сервер не ответил на запрос подключения")
+                    continue
+                if consume([msg]):
+                    return
+                if time.monotonic() >= deadline:   # сервер болтает, но молчит про join
+                    raise OSError("Сервер не ответил на запрос подключения")
         finally:
             for msg in deferred:            # порядок сообщений сохраняем
                 self.messages.put(msg)
-        raise OSError("Сервер не ответил на запрос подключения")
 
     def send(self, data: dict) -> bool:
         with self.lock:

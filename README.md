@@ -132,6 +132,8 @@ python -m unittest discover -s tests
 
 Runs the full suite: rules, bot AI, lobby/match flow over real sockets, UDP discovery, headless client sessions (SDL dummy driver), regression tests for the connection/leave/game-over paths, plus resource lookup, path hygiene and config-directory checks.
 
+Waits in these tests are written as "poll until the state you expect" with both a time budget and a frame budget, never as a fixed `sleep()` — shared CI runners are too unpredictable for that. When the suite fails, CI uploads the raw `unittest.log` as a job artifact and publishes the names of the failed tests as check annotations (`gh api repos/<owner>/<repo>/check-runs/<job-id>/annotations`), so a red run can be diagnosed without GitHub sign-in to the log host.
+
 ### Bonus: CLI Search
 
 ```bash

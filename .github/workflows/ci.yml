@@ -14,6 +14,9 @@ jobs:
   test:
     name: Тесты
     runs-on: ubuntu-latest
+    # Виснет один из сетевых тестов — получим явную ошибку через 15 минут,
+    # а не дефолтные 6 часов ожидания.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -22,7 +25,43 @@ jobs:
       - name: Установка зависимостей
         run: python -m pip install -r requirements.txt
       - name: Смоук-тесты
-        run: python -m unittest discover -s tests -v
+        run: |
+          set -o pipefail          # tee не должен прятать код возврата тестов
+          python -m unittest discover -s tests -v 2>&1 | tee unittest.log
         env:
           SDL_VIDEODRIVER: dummy
           SDL_AUDIODRIVER: dummy
+      # Сырой лог Actions живёт на отдельном хосте и требует входа на GitHub —
+      # при падении забираем вывод артефактом, чтобы провал можно было разобрать.
+      - name: Прикрепить лог тестов
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unittest-log-${{ github.run_id }}
+          path: unittest.log
+          retention-days: 14
+          if-no-files-found: warn
+      # Артефакт и сырой лог доступны только залогиненному человеку, а сводка
+      # шага — вообще только в браузере. Поэтому имена упавших тестов выводим
+      # аннотациями: их читает API (gh api .../check-runs/<id>/annotations),
+      # и красный прогон разбирается даже без доступа к логам Actions.
+      - name: Имена упавших тестов — в аннотации
+        if: failure()
+        run: |
+          awk '/^(FAIL|ERROR): /{sub(/^[^ ]+ /,""); sub(/ \(.*$/,""); if (!seen[$0]++) print}' unittest.log | head -n 30 | while IFS= read -r t; do
+            echo "::error file=tests::Упавший тест: ${t}"
+          done
+          echo "::error::Юнит-тесты завершились с ошибкой (полный вывод — в артефакте unittest-log-*) "
+      - name: Сводка падения в step summary
+        if: failure()
+        run: |
+          {
+            echo "## Упавшие тесты"
+            echo '```text'
+            awk '/^(FAIL|ERROR): /{found=1} found' unittest.log | head -n 150
+            echo '```'
+            echo "## Хвост вывода (какой тест дошёл до падения)"
+            echo '```text'
+            tail -n 40 unittest.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
