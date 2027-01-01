@@ -12,3 +12,4 @@ dist/
 *.egg-info/
 packaging/icon.ico
 packaging/icon.icns
+unittest.log

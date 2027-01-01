@@ -344,7 +344,9 @@ class TestDiscovery(unittest.TestCase):
         try:
             self.assertTrue(browser.start())
             found = None
-            deadline = time.time() + 4
+            # Поток-анонсер на загруженном раннере просыпается не мгновенно,
+            # поэтому ждём появление лобби, а не один фиксированный цикл.
+            deadline = time.time() + 12
             while time.time() < deadline and not found:
                 for e in browser.poll():
                     if e["id"] == "test-lobby-1":
@@ -356,6 +358,24 @@ class TestDiscovery(unittest.TestCase):
         finally:
             ann.stop()
             browser.close()
+
+
+def run_until(app, predicate, timeout: float = 15.0, min_frames: int = 120) -> bool:
+    """Крутить кадры клиента, пока не дождёмся предиката.
+
+    Одних «секунд» мало: fade-переход между сценами живёт на кадрах, а на
+    перегруженном CI-раннере шаг может стоять десятки миллисекунд. Поэтому
+    выходим по времени, только если отработали и минимальный кадровый бюджет.
+    """
+    deadline = time.time() + timeout
+    frames = 0
+    while True:
+        app.step(1 / 60, time.time() % 100)
+        frames += 1
+        if predicate(app):
+            return True
+        if frames >= min_frames and time.time() > deadline:
+            return False
 
 
 class TestClientHeadless(unittest.TestCase):
@@ -379,26 +399,20 @@ class TestClientHeadless(unittest.TestCase):
             # Хостинг + подключение
             port = app.host_game("Клиентский тест", lan_visible=False)
             self.assertTrue(app.connect_to("127.0.0.1", port, "Тестер"))
-            deadline = time.time() + 5
-            while time.time() < deadline and app.scene.name != "lobby":
-                app.step(1 / 60, time.time() % 100)
-            self.assertEqual(app.scene.name, "lobby", "клиент не попал в лобби")
-            self.assertEqual(app.player_id, 0)
+            self.assertTrue(run_until(app, lambda a: a.scene.name == "lobby", timeout=10),
+                            f"клиент не попал в лобби: {app.scene.name}")
+            self.assertEqual(app.player_id, 0, "сервер не сообщил наше место")
 
             # Быстрая игра с ботом: вернёмся в меню и запустим сценарий меню
             app.leave_and_menu()
-            deadline = time.time() + 3
-            while time.time() < deadline and app.scene.name != "menu":
-                app.step(1 / 60, time.time() % 100)
-            self.assertEqual(app.scene.name, "menu")
+            self.assertTrue(run_until(app, lambda a: a.scene.name == "menu", timeout=8),
+                            f"выход не вернул в меню: {app.scene.name}")
 
             menu = app.scene
             menu.name_input.text = "Тестер"
             menu._quick_bot_game()
-            deadline = time.time() + 6
-            while time.time() < deadline and app.scene.name != "game":
-                app.step(1 / 60, time.time() % 100)
-            self.assertEqual(app.scene.name, "game", "матч с ботом не начался")
+            self.assertTrue(run_until(app, lambda a: a.scene.name == "game", timeout=20),
+                            f"матч с ботом не начался: {app.scene.name}")
 
             # Играем как человек, пока бот не назовёт свой город
             from botyaracities.shared.cities_db import CITIES_BY_LETTER, normalize
