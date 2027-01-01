@@ -41,3 +41,27 @@ jobs:
           path: unittest.log
           retention-days: 14
           if-no-files-found: warn
+      # Артефакт и сырой лог доступны только залогиненному человеку, а сводка
+      # шага — вообще только в браузере. Поэтому имена упавших тестов выводим
+      # аннотациями: их читает API (gh api .../check-runs/<id>/annotations),
+      # и красный прогон разбирается даже без доступа к логам Actions.
+      - name: Имена упавших тестов — в аннотации
+        if: failure()
+        run: |
+          awk '/^(FAIL|ERROR): /{sub(/^[^ ]+ /,""); sub(/ \(.*$/,""); if (!seen[$0]++) print}' unittest.log | head -n 30 | while IFS= read -r t; do
+            echo "::error file=tests::Упавший тест: ${t}"
+          done
+          echo "::error::Юнит-тесты завершились с ошибкой (полный вывод — в артефакте unittest-log-*) "
+      - name: Сводка падения в step summary
+        if: failure()
+        run: |
+          {
+            echo "## Упавшие тесты"
+            echo '```text'
+            awk '/^(FAIL|ERROR): /{found=1} found' unittest.log | head -n 150
+            echo '```'
+            echo "## Хвост вывода (какой тест дошёл до падения)"
+            echo '```text'
+            tail -n 40 unittest.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
