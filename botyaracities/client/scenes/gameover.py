@@ -2,6 +2,7 @@
 Экран конца матча: победа/поражение, счёт, сердца, реванш.
 Статистика пишется один раз при входе на экран.
 """
+import math
 import random
 
 import pygame
@@ -17,28 +18,29 @@ class GameOverScene(Scene):
 
     def enter(self, result: dict | None = None, cities_named: int = 0, **kwargs) -> None:
         self.mouse = (0, 0)
+        self._back_requested = False
         self.result = result or {}
         self.players: list[str] = self.result.get("players", ["Игрок 1", "Игрок 2"])
         self.scores: list[int] = self.result.get("scores", [0, 0])
         self.lives: list[int] = self.result.get("lives", [0, 0])
         self.winner: int = self.result.get("winner", -1)
         self.reason: str = self.result.get("reason", "Игра окончена!")
-        self.cities_named = cities_named
+        self.cities_named = cities_named or int(self.result.get("cities_named") or 0)
+        host_id = self.result.get("host_id")
+        if host_id is not None:
+            self.app.host_id = host_id
 
         cx = theme.SCREEN_W // 2
-        is_host = self.app.player_id == 0
-        self.rematch_btn = Button(cx - 390, 600, 240, 56,
-                                  "РЕВАНШ" if is_host else "ОЖИДАНИЕ ХОСТА...",
-                                  theme.GREEN if is_host else theme.DARK_GRAY, 26)
-        self.rematch_btn.set_enabled(is_host)
+        self.rematch_btn = Button(cx - 390, 600, 240, 56, "", theme.GREEN, 26)
         self.lobby_btn = Button(cx - 120, 600, 240, 56, "В ЛОББИ", theme.ACCENT, 26)
         self.menu_btn = Button(cx + 150, 600, 240, 56, "В МЕНЮ", theme.DARK_GRAY, 26)
+        self._refresh_host_ui()
 
         # Эффекты и запись статистики
         my_id = self.app.player_id
         if my_id in (0, 1):
             won = (self.winner == my_id) if self.winner != -1 else None
-            self.app.stats.record_match(won=won, cities=cities_named,
+            self.app.stats.record_match(won=won, cities=self.cities_named,
                                         score=self.scores[my_id] if my_id < len(self.scores) else 0)
 
         if self.winner == -1:
@@ -56,6 +58,13 @@ class GameOverScene(Scene):
 
     # ------------------------------------------------------------------
 
+    def _refresh_host_ui(self) -> None:
+        """Кнопка реванша доступна только хосту — а хост мог и смениться за матч."""
+        is_host = self.app.is_host
+        self.rematch_btn.text = "РЕВАНШ" if is_host else "ОЖИДАНИЕ ХОСТА..."
+        self.rematch_btn.color = theme.GREEN if is_host else theme.DARK_GRAY
+        self.rematch_btn.set_enabled(is_host)
+
     def handle_event(self, event) -> bool:
         if self.rematch_btn.is_clicked(event):
             self.play_sound("start")
@@ -63,6 +72,7 @@ class GameOverScene(Scene):
             return True
         if self.lobby_btn.is_clicked(event):
             self.play_sound("click")
+            self._back_requested = True
             self.app.send({"type": "back_to_lobby"})
             return True
         if self.menu_btn.is_clicked(event):
@@ -75,7 +85,16 @@ class GameOverScene(Scene):
         return True
 
     def handle_message(self, msg: dict) -> bool:
-        return False  # game_start / lobby обрабатывает App
+        if msg.get("type") != "lobby":
+            return False                    # game_start обрабатывает App
+        self.app.note_lobby(msg)
+        self._refresh_host_ui()
+        # На экран лобби уходим только по собственной просьбе: молча переключать
+        # игрока со свежей победы нельзя — он не увидит итог матча.
+        if self._back_requested:
+            self._back_requested = False
+            self.app.switch_scene("lobby")
+        return True
 
     def update(self, dt) -> None:
         self.mouse = pygame.mouse.get_pos()

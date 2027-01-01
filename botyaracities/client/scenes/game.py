@@ -74,7 +74,12 @@ class GameScene(Scene):
             handler(msg)
             return True
         if mtype == "lobby":
-            self.app.switch_scene("lobby")
+            # Обновление лобби часто приходит сразу после game_over (соперник
+            # вышел) — не даём ему перебить переход на экран конца матча.
+            if self.app.pending_scene_is("gameover"):
+                self.app.note_lobby(msg)
+            else:
+                self.app.switch_scene("lobby")
             return True
         return False
 

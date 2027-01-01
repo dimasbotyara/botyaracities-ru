@@ -19,18 +19,24 @@ from botyaracities import DISCOVERY_PORT
 MAGIC = "botyaracities-lobby"
 LOBBY_TTL = 4.0          # секунд, сколько запись лобби считается живой
 ANNOUNCE_INTERVAL = 0.7
+MAX_PACKETS_PER_POLL = 64    # потолок пакетов за один кадр (защита от флуда)
 
 
 def get_local_ip() -> str:
     """Локальный IP машины в LAN (для подсказки «как подключиться вручную»)."""
+    sock = None
     try:
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         sock.connect(("8.8.8.8", 80))
-        ip = sock.getsockname()[0]
-        sock.close()
-        return ip
+        return sock.getsockname()[0]
     except OSError:
         return "127.0.0.1"
+    finally:
+        if sock is not None:
+            try:
+                sock.close()
+            except OSError:
+                pass
 
 
 class LobbyAnnouncer:
@@ -101,7 +107,9 @@ class LobbyBrowser:
                 except OSError:
                     pass
             sock.bind(("", DISCOVERY_PORT))
-            sock.settimeout(0.4)
+            # Неблокирующий сокет: poll() вызывается каждый кадр и не имеет
+            # права останавливать игровой цикл ожиданием пакетов.
+            sock.settimeout(0)
             self._sock = sock
             return True
         except OSError:
@@ -111,12 +119,10 @@ class LobbyBrowser:
     def poll(self) -> list[dict]:
         """Забрать свежий список лобби (отсортирован по времени появления)."""
         if self._sock:
-            while True:
+            for _ in range(MAX_PACKETS_PER_POLL):
                 try:
                     data, addr = self._sock.recvfrom(4096)
-                except socket.timeout:
-                    break
-                except OSError:
+                except OSError:      # BlockingIOError — пакетов больше нет
                     break
                 try:
                     msg = json.loads(data.decode("utf-8"))

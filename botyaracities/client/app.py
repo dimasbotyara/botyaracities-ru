@@ -13,7 +13,6 @@ from botyaracities.client.scenes.join import JoinScene
 from botyaracities.client.scenes.lobby import LobbyScene
 from botyaracities.client.scenes.menu import MenuScene
 from botyaracities.client.sound import SoundManager
-from botyaracities.client.widgets import draw_panel
 from botyaracities.server.lobby import LobbyServer
 from botyaracities.settings import Settings, Stats
 from botyaracities.shared.discovery import LobbyBrowser
@@ -58,6 +57,7 @@ class GameApp:
         self.server_log: list[str] = []
         self.browser = LobbyBrowser()
         self.player_id = -1
+        self.host_id: int | None = None      # хост может «переехать» на другое место
         self.latest_lobby: dict | None = None  # кэш последнего состояния лобби
 
         # Сцены и переходы
@@ -75,6 +75,24 @@ class GameApp:
         """Плавная смена сцены (fade out -> swap -> fade in)."""
         self._pending_scene = (name, kwargs)
         self.transition_dir = 1
+
+    def pending_scene_is(self, *names: str) -> bool:
+        """Идёт переход к одной из перечисленных сцен (она ещё не активна)."""
+        return self._pending_scene is not None and self._pending_scene[0] in names
+
+    def note_lobby(self, msg: dict) -> None:
+        """Запомнить состояние лобби — оно могло прийти во время перехода."""
+        self.latest_lobby = msg
+        self.host_id = (msg.get("lobby") or {}).get("host_id")
+
+    @property
+    def is_host(self) -> bool:
+        """Мы хост? Место хоста может перейти к другому игроку — сверяемся с сервером."""
+        if self.player_id < 0:
+            return False
+        if self.host_id is not None:
+            return self.player_id == self.host_id
+        return self.player_id == 0
 
     def _swap_scene(self, name: str, **kwargs) -> None:
         if self.scene is not None:
@@ -125,12 +143,15 @@ class GameApp:
     def connect_to(self, host: str, port: int, name: str) -> bool:
         self.close_net()
         self.latest_lobby = None
+        self.host_id = None
         try:
             self.net = NetClient.connect(host, int(port), name)
-            self.player_id = -1
+            # сервер сообщил наше место в ack на join — не ждём его вслепую
+            self.player_id = self.net.player_id if self.net.player_id is not None else -1
             return True
         except OSError as e:
             self.show_banner(f"Ошибка подключения: {e}", 4.0)
+            self.player_id = -1
             return False
 
     def close_net(self) -> None:
@@ -145,6 +166,7 @@ class GameApp:
         self.close_net()
         self.close_server()
         self.player_id = -1
+        self.host_id = None
         self.latest_lobby = None
         self.switch_scene("menu")
 
@@ -169,11 +191,11 @@ class GameApp:
         elif mtype == "lobby":
             # Кэшируем состояние: сообщение могло прийти во время fade-перехода,
             # когда целевая сцена ещё не активна и не смогла его обработать.
-            self.latest_lobby = msg
-            # Не перезаписываем уже запланированный переход в лобби
-            # (например, с флагами auto_add_bot/auto_start быстрого матча).
-            already = self.scene.name == "lobby" or (
-                self._pending_scene is not None and self._pending_scene[0] == "lobby")
+            self.note_lobby(msg)
+            # Не перезаписываем уже запланированный переход: в лобби (например,
+            # с флагами auto_add_bot/auto_start быстрого матча) или в экран
+            # конца матча — иначе победа «исчезает», а статистика не пишется.
+            already = self.scene.name == "lobby" or self.pending_scene_is("lobby", "gameover")
             if not already:
                 self.switch_scene("lobby")
         elif mtype == "joined":
@@ -182,13 +204,16 @@ class GameApp:
             self.show_banner(msg.get("message", "Ошибка"), 3.0)
             self.sound.play("reject")
         elif mtype == "disconnected":
+            was_in_game = self.player_id >= 0
             self.close_net()
             self.close_server()
             self.player_id = -1
+            self.host_id = None
             if self.scene.name != "menu":
                 self.switch_scene("menu")
-            self.show_banner("Соединение с сервером потеряно!", 4.0)
-            self.sound.play("lose")
+            if was_in_game:
+                self.show_banner("Соединение с сервером потеряно!", 4.0)
+                self.sound.play("lose")
 
     def show_banner(self, text: str, seconds: float = 3.0) -> None:
         self.banner_text = text

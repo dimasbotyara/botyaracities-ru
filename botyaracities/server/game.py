@@ -43,10 +43,20 @@ class GameMatch:
     # ---------- вспомогательные ----------
 
     def get_turn_time(self) -> int:
-        """Полное время первые 10 ходов, затем вдвое меньше (не меньше 8с)."""
-        if self.turn_number <= 10:
+        """Полное время первые 10 ходов, начиная с 11-го — вдвое меньше (не меньше 8с).
+
+        Вызывается до инкремента turn_number, поэтому «сыгранных ходов» здесь
+        на один меньше, чем номер текущего: сравнение строго меньше 10.
+        """
+        if self.turn_number < 10:
             return self.turn_time_base
         return max(8, self.turn_time_base // 2)
+
+    def player_name(self, seat: int) -> str:
+        """Имя игрока на месте. Соперник мог отключиться — место пустое."""
+        players = self.server.players
+        p = players[seat] if 0 <= seat < len(players) else None
+        return p.name if p is not None else "Игрок"
 
     def broadcast(self, data: dict) -> None:
         self.server.broadcast(data)
@@ -56,7 +66,7 @@ class GameMatch:
     def run(self) -> None:
         try:
             self.current_player = random.randint(0, 1)
-            names = [p.name if p else "—" for p in self.server.players]
+            names = [self.player_name(seat) for seat in range(len(self.server.players))]
             self.broadcast({
                 "type": "game_start",
                 "players": names,
@@ -71,9 +81,9 @@ class GameMatch:
                     if self.lives[0] <= 0 and self.lives[1] <= 0:
                         self._end_game("Ничья — жизни закончились у обоих!", winner=-1)
                     elif self.lives[0] <= 0:
-                        self._end_game(f"{self.server.players[1].name} победил!", winner=1)
+                        self._end_game(f"{self.player_name(1)} победил!", winner=1)
                     else:
-                        self._end_game(f"{self.server.players[0].name} победил!", winner=0)
+                        self._end_game(f"{self.player_name(0)} победил!", winner=0)
                     return
 
                 self._run_turn()
@@ -88,7 +98,7 @@ class GameMatch:
         self.broadcast({
             "type": "turn_start",
             "current_player": self.current_player,
-            "player_name": self.server.players[self.current_player].name,
+            "player_name": self.player_name(self.current_player),
             "required_letter": self.required_letter,
             "turn_time": turn_time,
             "turn_number": self.turn_number,
@@ -142,7 +152,7 @@ class GameMatch:
         new_letter = random_available_letter(self.used_cities)
         if new_letter:
             self.required_letter = new_letter
-        msg = (f"Время вышло! {self.server.players[loser].name} теряет жизнь "
+        msg = (f"Время вышло! {self.player_name(loser)} теряет жизнь "
                f"(осталось: {max(0, self.lives[loser])}).")
         if new_letter:
             msg += f" Новая буква: «{new_letter}»"
@@ -150,7 +160,7 @@ class GameMatch:
         self.broadcast({
             "type": "timeout",
             "player": loser,
-            "player_name": self.server.players[loser].name,
+            "player_name": self.player_name(loser),
             "lives": self.lives,
             "scores": self.scores,
             "new_letter": new_letter,
@@ -196,7 +206,7 @@ class GameMatch:
             "type": "city_accepted",
             "city": original,
             "player": seat,
-            "player_name": self.server.players[seat].name,
+            "player_name": self.player_name(seat),
             "next_letter": self.required_letter,
             "points": len(original),
             "no_cities_warning": no_cities_left,
